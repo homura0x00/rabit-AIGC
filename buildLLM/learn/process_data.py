@@ -1,6 +1,8 @@
 import urllib.request
 import re
 
+import tiktoken
+
 # ----------------- 爬取文本数据集 -----------------
 
 # url = ("https://raw.githubusercontent.com/rasbt/"
@@ -40,7 +42,7 @@ preprocessed = [item.strip() for item in preprocessed if item.strip()]
 # ----------------- 词元处理：将词元转换为词元ID -----------------
 all_words = sorted(set(preprocessed))
 vocab_size = len(all_words)
-print(all_words)
+# print(all_words)
 
 # 创建词汇表
 vocab = {token: integer for integer, token in enumerate(all_words)}
@@ -75,6 +77,13 @@ text = """"It's the last he painted, you know,"
 ids = tokenizer.encode(text)
 # print(ids)
 
+# 引入特殊词元，用于划分LLM已知与未知的边界（未学习到的）
+
+all_tokens = sorted(list(set(preprocessed)))
+all_tokens.extend(["<|endoftext|>", "<|unk|>"])
+vocab = {token: integer for integer, token in enumerate(all_tokens)}
+# print(len(vocab.items()))
+
 
 class SimpleTokenizerV2:
     def __init__(self, vocab) -> None:
@@ -92,6 +101,43 @@ class SimpleTokenizerV2:
 
     def decode(self, ids):
         text = " ".join([self.int_to_str[i] for i in ids])
+
         text = re.sub(r'\s+([,.:;?!"()\'])', r"\1", text)
         return text
 
+
+text1 = "Hello, do you like tea?"
+text2 = "In the sunlit terraces of the palace."
+text = " <|endoftext|> ".join((text1, text2))
+# print(text)
+# tokenizer = SimpleTokenizerV2(vocab)
+# print(tokenizer.encode(text))
+
+tokenizer = tiktoken.get_encoding("gpt2")
+# text = (
+#  "Hello, do you like tea? <|endoftext|> In the sunlit terraces"
+#  "of someunknownPlace."
+# )
+# integers = tokenizer.encode(text, allowed_special={"<|endoftext|>"})
+# print(integers)
+# strings = tokenizer.decode(integers)
+# print(strings)
+
+enc_text = tokenizer.encode(raw_text)
+# print(len(enc_text))
+enc_sample = enc_text[50:]
+context_size = 4
+x = enc_sample[:context_size]
+y = enc_sample[1 : context_size + 1]
+print(f"x: {x}")
+print(f"y:      {y}")
+
+for i in range(1, context_size + 1):
+    context = enc_sample[:i]
+    desired = enc_sample[i]
+    print(context, "---->", desired)
+
+for i in range(1, context_size + 1):
+    context = enc_sample[:i]
+    desired = enc_sample[i]
+    print(tokenizer.decode(context), "---->", tokenizer.decode([desired]))
